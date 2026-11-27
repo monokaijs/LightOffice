@@ -219,6 +219,7 @@ function App() {
             setQuery(value);
             if (value) setView('recent');
           }} /><kbd>Ctrl K</kbd></label>
+          <a class="outline" href="./preview.html">Preview file</a>
           <button class="outline open-top" onClick={() => void pick()} disabled={busy}><FolderOpen size={17} /> <span>Open file</span></button>
         </div>
       </header>

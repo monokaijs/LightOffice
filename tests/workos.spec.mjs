@@ -60,5 +60,27 @@ for (const [app, ext] of [['Docs', 'docx'], ['Sheets', 'xlsx'], ['Slides', 'pptx
       await box.press('Enter');
       await expect(page.getByRole('textbox', { name: 'Formula Bar' })).toHaveValue('=2+3');
     }
+    const reader = await page.context().newPage();
+    const scriptErrors = [];
+    reader.on('pageerror', error => scriptErrors.push(error.message));
+    await reader.setViewportSize({ width: 390, height: 844 });
+    await reader.goto('/' + slug + '/preview.html?phone');
+    await reader.evaluate(([ext, bytes]) => window.openOfficePreview('Example.' + ext, bytes), [ext, bytes]);
+    const content = reader.locator('main');
+    if (ext === 'docx') await expect(content).toContainText('Host round trip');
+    if (ext === 'xlsx') await expect(content.locator('td').first()).toHaveText('5');
+    if (ext === 'pptx') await expect(content.locator('figure .sl').first()).toBeVisible();
+    await expect(reader.locator('header')).toBeHidden();
+    await expect(content.locator('[contenteditable], textarea, input')).toHaveCount(0);
+    const snapshot = await content.innerHTML();
+    await content.click();
+    await reader.keyboard.type('Accidental edit');
+    await reader.keyboard.press('Backspace');
+    await reader.keyboard.press('Control+s');
+    await expect(reader).toHaveURL(new RegExp('/' + slug + '/preview\\.html\\?phone$'));
+    expect(await content.innerHTML()).toBe(snapshot);
+    expect(await reader.evaluate(() => [typeof window.saveOfficeDocument, typeof window.runOfficeTool, typeof L.app])).toEqual(['undefined', 'undefined', 'undefined']);
+    expect(await reader.evaluate(() => Boolean(window.webkit?.messageHandlers?.officeSave))).toBe(false);
+    expect(scriptErrors).toEqual([]);
   });
 }

@@ -346,6 +346,8 @@ async function files(directory) {
     return entry.isDirectory() ? files(path) : path;
   }))).flat();
 }
+await edit('lectern/js/diagram.js', source => replaceOnce(source, '  const C = (id, def) => ui.cmd(id, def);',
+  '  if (!ui) return; // Rendering diagrams in the read-only preview.\n  const C = (id, def) => ui.cmd(id, def);'));
 await stageApps(output, upstream, names);
 const paths = (await files(output)).sort();
 const worker = await readFile('integration/sw.js', 'utf8');

@@ -16,14 +16,15 @@ if not re.fullmatch(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)", version):
 
 site = root / "dist"
 apps = {ext: f"{app}/workos.html" for ext, app in (("docx", "docs"), ("xlsx", "sheets"), ("pptx", "slides"))}
-for entry in apps.values():
+previews = {ext: entry.replace("workos.html", "preview.html") for ext, entry in apps.items()}
+for entry in (*apps.values(), *previews.values()):
     if not (site / entry).is_file():
         parser.error(f"Build the site first. Missing {entry}")
 
 release = root / "release"
 release.mkdir(exist_ok=True)
 archive = release / "LightOffice-v1.zip"
-manifest = {"version": version, "bridge": 1, "apps": apps}
+manifest = {"version": version, "bridge": 1, "apps": apps, "previews": previews}
 def encode(value):
     return (json.dumps(value, indent=2) + "\n").encode()
 

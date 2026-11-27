@@ -1,11 +1,13 @@
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { stagePreview } from './stage-preview.mjs';
 
 export async function stageApps(output, upstream, names) {
   const workspace = await readFile(join(output, 'index.html'), 'utf8');
   const sourceManifest = JSON.parse(await readFile(join(upstream, 'manifest.webmanifest'), 'utf8'));
   await cp('integration/icons', join(output, 'icons'), { recursive: true });
   await cp('integration/workos.js', join(output, 'workos.js'));
+  for (const file of ['preview.js', 'preview.css']) await cp(join('integration', file), join(output, file));
   await cp('integration/redirect.js', join(output, 'redirect.js'));
   const redirect = (target, script) => `<!doctype html><html lang="en" data-target="${target}"><meta charset="utf-8"><title>Opening editor</title><script src="${script}" defer></script><a href="${target}">Open editor</a></html>\n`;
   await writeFile(join(output, 'index.html'), redirect('docs/', './redirect.js'));
@@ -31,6 +33,7 @@ export async function stageApps(output, upstream, names) {
       .replaceAll('src="js/', `src="../${engine}/js/`)
       .replace('</head>', links + '</head>');
     await writeFile(join(dir, 'index.html'), editor);
+    await stagePreview(dir, editor, engine, name, ext);
     await writeFile(join(dir, 'workos.html'), editor.replace('<head>', '<head><script src="../workos.js"></script>'));
     await writeFile(engineIndex, redirect(`../${slug}/`, '../redirect.js'));
     await writeFile(join(dir, 'files.html'), workspace

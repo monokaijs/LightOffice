@@ -1,0 +1,20 @@
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: #f1f3f6; color: #1a2331; font: 1rem/1.45 system-ui, sans-serif; }
+header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: .65rem; padding: .7rem 1rem; background: #182235; color: white; }
+header strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+header span { white-space: nowrap; font-size: .85rem; }
+#picker { position: relative; margin-left: auto; white-space: nowrap; text-decoration: underline; }
+#picker input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+#picker:focus-within { outline: 2px solid white; }
+[role=status] { margin: 1rem; }
+main { max-width: 70rem; margin: 0 auto; padding: .75rem; }
+article { padding: 1rem; overflow-x: auto; background: white; color: black; }
+article img { max-width: 100%; height: auto; }
+article p { overflow-wrap: anywhere; }
+article td { padding: 0 .2em; border: 1px solid #dadada; }
+select { max-width: 100%; margin: 0 0 .5rem; padding: .4rem; font: inherit; }
+figure { margin: 0 0 1rem; }
+figcaption { margin-bottom: .25rem; font-size: .85rem; }
+.slide-frame { width: 100%; overflow: hidden; background: white; }
+.slide-frame * { box-sizing: content-box; }
