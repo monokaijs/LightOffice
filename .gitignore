@@ -1,0 +1,28 @@
+# Dependencies and build output
+node_modules/
+/dist/
+/release/
+*.tsbuildinfo
+
+# Browser tests and document quality checks
+/playwright-report/
+/test-results/
+/blob-report/
+/quality-results/
+/tests/quality/bin/
+/tests/quality/obj/
+__pycache__/
+*.pyc
+
+# Local settings and machine-generated files
+.env
+.env.*
+!.env.example
+*.local
+npm-debug.log*
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Local project notes
+/README.md

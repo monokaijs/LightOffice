@@ -1,0 +1,26 @@
+{
+  "name": "lightoffice",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "pack:workos": "npm run build && python scripts/package-workos.py",
+    "dev": "npm run build && vite preview --host 127.0.0.1",
+    "build": "vite build && node scripts/stage-editors.mjs",
+    "check": "tsc --noEmit",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "playwright test",
+    "test:quality": "npm run build && node tests/quality/run.mjs",
+    "benchmark": "node scripts/benchmark.mjs"
+  },
+  "dependencies": {
+    "lucide-preact": "0.468.0",
+    "preact": "^10.27.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.58.0",
+    "pngjs": "7.0.0",
+    "typescript": "~5.9.0",
+    "vite": "^7.3.0"
+  }
+}
