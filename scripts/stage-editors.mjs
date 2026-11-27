@@ -1,20 +1,17 @@
 import { stageApps } from './stage-apps.mjs';
 import { createHash } from 'node:crypto';
-import { cp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { cp, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 
 const output = 'dist';
-const upstream = 'vendor/vibeoffice/public';
+const editors = 'vendor/office-editors';
+const assets = join(editors, 'public');
 const names = { quire: 'Docs', ledger: 'Sheets', lectern: 'Slides' };
-const excluded = new Set([
-  'manifest.webmanifest', 'index.html', 'start.js', 'sw.js', 'robots.txt', 'sitemap.xml', 'lite.html', 'lite.js', 'updater', 'icons',
-  join('common', 'scout'), ...Object.keys(names).map(app => join(app, 'preview.jpg')),
-]);
 
 function replaceOnce(source, from, to) {
   const first = source.indexOf(from);
   if (first < 0 || source.indexOf(from, first + from.length) >= 0) {
-    throw new Error(`Expected precisely one upstream match for ${from.slice(0, 90)}`);
+    throw new Error(`Expected precisely one editor source match for ${from.slice(0, 90)}`);
   }
   return source.slice(0, first) + to + source.slice(first + from.length);
 }
@@ -28,70 +25,25 @@ async function edit(path, transform) {
 function removeSection(source, from, to) {
   const start = source.indexOf(from);
   const end = source.indexOf(to, start + from.length);
-  if (start < 0 || end < 0) throw new Error(`Cannot find upstream section ${from.trim()}`);
+  if (start < 0 || end < 0) throw new Error(`Cannot find editor source section ${from.trim()}`);
   return source.slice(0, start) + source.slice(end);
 }
 
-for (const name of await readdir(upstream)) {
-  await cp(join(upstream, name), join(output, name), {
-    recursive: true,
-    filter: path => !excluded.has(relative(upstream, path)),
-  });
+for (const name of await readdir(assets)) {
+  await cp(join(assets, name), join(output, name), { recursive: true });
 }
 for (const name of ['editor.css', 'editor.js', 'local-file.js', 'mark.png']) {
   await cp(join('integration', name), join(output, name));
 }
-await cp('vendor/vibeoffice/LICENSE', join(output, 'VIBEOFFICE-LICENSE.txt'));
+await cp(join(editors, 'LICENSE'), join(output, 'EDITOR-LICENSE.txt'));
+await cp(join(editors, 'NOTICE.txt'), join(output, 'THIRD-PARTY-NOTICES.txt'));
 const shellLicenses = await Promise.all(['preact', 'lucide-preact'].map(async name =>
   `${name}\n${await readFile(join('node_modules', name, 'LICENSE'), 'utf8')}`));
 await writeFile(join(output, 'SHELL-LICENSES.txt'), shellLicenses.join('\n\n'));
-await edit('oss-licenses.html', source => source
-  .replace('<link rel="icon" href="icons/icon.svg" type="image/svg+xml">', '<link rel="icon" href="mark.png" type="image/png">')
-  .replace('<img src="icons/icon.svg" alt="">', '<img src="mark.png" alt="">')
-  .replace(/<body[^>]*>/, tag => tag + `
-<p>LightOffice includes modified VibeOffice editors. <a href="VIBEOFFICE-LICENSE.txt">VibeOffice license</a> · <a href="SHELL-LICENSES.txt">LightOffice workspace dependencies</a></p>`));
-
-const locales = join('common', 'i18n');
-const english = JSON.parse(await readFile(join(output, locales, 'en.json'), 'utf8'));
-const assistantStrings = new Set();
-for (const [key, entry] of Object.entries(english)) {
-  const remaining = entry.where?.filter(location => !location.startsWith('common/scout/'));
-  if (!remaining || remaining.length === entry.where.length) continue;
-  if (remaining.length) entry.where = remaining;
-  else {
-    assistantStrings.add(key);
-    delete english[key];
-  }
-}
-await writeFile(join(output, locales, 'en.json'), JSON.stringify(english, null, 1) + '\n');
-for (const name of await readdir(join(output, locales))) {
-  if (name === 'en.json' || !name.endsWith('.json')) continue;
-  await edit(join(locales, name), source => {
-    const catalog = JSON.parse(source);
-    for (const key of assistantStrings) delete catalog[key];
-    return JSON.stringify(catalog, null, 1) + '\n';
-  });
-}
-
-await edit('common/look.js', source => replaceOnce(source,
-  "VO.settings.get('vibeoffice.look') || 'classic'", "VO.settings.get('lightoffice.look') || 'paper2016'")
-  .replaceAll('vibeoffice.look', 'lightoffice.look'));
-await edit('common/suite.js', source => {
-  source = removeSection(source, '  /* ------------------------------------------------------------ service worker */',
-    '  /* ------------------------------------------------------------ IndexedDB */');
-  source = removeSection(source, '  /* ------------------------------------------------------------ updates */',
-    '  /* ------------------------------------------------------------ open source licenses */');
-  source = removeSection(source, '  /** a version\'s date as a number', '  const BASE =');
-  source = removeSection(source, '    /** whether this edition looks for its updates', '    /** the lite edition');
-  return source
-    .replace("new URL(app + '/', BASE)", "new URL(VO.APPS[app].name.toLowerCase() + '/', BASE)")
-    .replace("name: 'Quire'", "name: 'Docs'").replace("name: 'Ledger'", "name: 'Sheets'").replace("name: 'Lectern'", "name: 'Slides'")
+await edit('common/suite.js', source => source
     .replace("q.has('new') ? { new: true } : null", "appPage ? { new: true } : null")
     .replace("location.href = BASE;", "location.href = VO.url(document.documentElement.dataset.app) + 'files.html';")
     .replace("if (!native) VO.recent.refresh();", "if (window.WorkOSOffice) { window.WorkOSOffice.attach(hooks); return; }\n    if (!native) VO.recent.refresh();")
-    .replaceAll('vibeoffice.look', 'lightoffice.look')
-    .replaceAll("'vibeoffice'", "'lightoffice'")
-    .replace("const storedLook = () => VO.settings.get(LOOK) || 'classic';", "const storedLook = () => VO.settings.get(LOOK) || 'paper2016';")
     .replace('VO.handoff = async (file) => {', 'VO.handoff = async (file, handle) => {')
     .replace("    await tx('handoff', 'readwrite', (s) => {\n      s.put({ id, name: file.name, file, time: Date.now() });", `    const stored = await packRecord({ id, name: file.name, file, handle, time: Date.now() });
     await tx('handoff', 'readwrite', (s) => {
@@ -180,8 +132,7 @@ await edit('common/suite.js', source => {
       if (current?.hooks.current?.() === doc) window.dispatchEvent(new Event('lightoffice:file-state'));
     }
   }
-  const changes = new WeakMap();`);
-});
+  const changes = new WeakMap();`));
 
 await edit('common/core.js', source => {
   source = removeSection(source, '  /** Offer a generated file to the user as a download.', '  L.saveFile =');
@@ -210,19 +161,9 @@ for (const [app, name] of Object.entries(names)) {
 <script src="../local-file.js"></script>
 <script src="../editor.js" defer></script>
 `;
-  await edit(`${app}/index.html`, html => {
-    const prepared = html
-      .replace(/data-app-name="[^"]+"/, 'data-app-name="' + name + '"')
-      .replace('../manifest.webmanifest', './manifest.webmanifest')
-      .replace(/^.*(?:href|src)="\.\.\/common\/scout\/[^"]+".*\n/gm, '')
-      .replace('<link rel="icon" href="../icons/icon.svg" type="image/svg+xml">', '<link rel="icon" href="../icons/' + name.toLowerCase() + '.svg" type="image/svg+xml">')
-      .replace(/connect-src [^;]+;/, "connect-src 'self' data: blob:;")
-      .replace(/<title>[^<]+<\/title>/, `<title>${name} · LightOffice</title>`)
-      .replace(/content="#2a64c8"/, 'content="#182235"');
-    return prepared.includes('</head>')
-      ? replaceOnce(prepared, '</head>', chrome + '</head>')
-      : replaceOnce(prepared, '<div id="app"', chrome + '</head>\n<body>\n<div id="app"');
-  });
+  await edit(`${app}/index.html`, html => html.includes('</head>')
+    ? replaceOnce(html, '</head>', chrome + '</head>')
+    : replaceOnce(html, '<div id="app"', chrome + '</head>\n<body>\n<div id="app"'));
   const saves = {
     quire: ["return A.exportAs(A.fileType || 'docx', A.fileName, L.file.native() ? 'save' : undefined);",
       `const original = doc();
@@ -247,7 +188,6 @@ for (const [app, name] of Object.entries(names)) {
       .replace(' - ' + originalName + '`', ' - ' + name + '`')
       .replace("+ 'Ledger';", "+ 'Sheets';");
     source = replaceOnce(source, ...saves[app]).replace('taskOpen: true,', 'taskOpen: false,');
-    source = replaceOnce(source, "'help', 'showAssistant', '-',", "'help', '-',");
     source = replaceOnce(source, `await ui.compatibility(${model}, blob.dropped)`, `await ui.compatibility(${model}, blob.dropped, !!how?.handle)`);
     const marker = app === 'ledger' ? '      const written = how ?' : '      const w = how ?';
     source = replaceOnce(source, marker, `      if (how?.handle && losses.length) {
@@ -348,7 +288,7 @@ async function files(directory) {
 }
 await edit('lectern/js/diagram.js', source => replaceOnce(source, '  const C = (id, def) => ui.cmd(id, def);',
   '  if (!ui) return; // Rendering diagrams in the read-only preview.\n  const C = (id, def) => ui.cmd(id, def);'));
-await stageApps(output, upstream, names);
+await stageApps(output, editors, names);
 const paths = (await files(output)).sort();
 const worker = await readFile('integration/sw.js', 'utf8');
 const hash = createHash('sha256').update(worker);

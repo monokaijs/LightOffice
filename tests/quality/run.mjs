@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { parseArgs, promisify } from 'node:util';
 import { chromium } from 'playwright';
 import { runCase, serve } from './browser.mjs';
-import { corpus, editMarker, scratchCell, upstreamRevision } from './corpus.mjs';
+import { corpus, editMarker, scratchCell } from './corpus.mjs';
 import { html, markdown, signals, summary } from './report.mjs';
 
 const exec = promisify(execFile);
@@ -18,7 +18,7 @@ const output = resolve('quality-results');
 const cache = resolve(output, 'corpus');
 await mkdir(cache, { recursive: true });
 const directory = await mkdtemp(resolve(output, 'run-'));
-const report = { upstreamRevision, browser: '', officeStatus: 'skipped', schemaStatus: 'skipped', cases: [] };
+const report = { browser: '', officeStatus: 'skipped', schemaStatus: 'skipped', cases: [] };
 
 async function getOriginal(fixture) {
   const cached = resolve(cache, `${fixture.id}.${fixture.ext}`);
@@ -55,27 +55,23 @@ function run(command, args, timeout) {
 }
 
 const data = await Promise.all(selected.map(getOriginal));
-const servers = {};
+const server = await serve('dist');
 let browser;
 try {
-  servers.lightoffice = await serve('dist');
-  servers.vibeoffice = await serve('vendor/vibeoffice/public');
   browser = await chromium.launch({ channel: process.env.LIGHTOFFICE_BROWSER || 'chrome' });
   report.browser = browser.version();
   for (const fixture of data) {
     const fixtureDir = resolve(directory, fixture.id);
-    for (const [engine, server] of Object.entries(servers)) {
-      for (const mode of ['unedited', 'edit']) {
-        const result = await runCase(browser, server.url, fixture, fixture.input, fixtureDir, engine, mode);
-        fixture.results.push(result);
-        console.log(`${result.key} · ${result.reopened ? 'reopened' : result.errors[0]?.split('\n')[0] || 'failed'}`);
-      }
+    for (const mode of ['unedited', 'edit']) {
+      const result = await runCase(browser, server.url, fixture, fixture.input, fixtureDir, mode);
+      fixture.results.push(result);
+      console.log(`${result.key} · ${result.reopened ? 'reopened' : result.errors[0]?.split('\n')[0] || 'failed'}`);
     }
     report.cases.push(fixture);
   }
 } finally {
   await browser?.close();
-  await Promise.all(Object.values(servers).map(server => server.close()));
+  await server.close();
 }
 
 const jobs = report.cases.flatMap(item => item.results).filter(job => job.saved);
@@ -131,6 +127,6 @@ await Promise.all([
 console.table(summary(report.cases));
 console.log(`Quality report: ${resolve(directory, 'report.html')}`);
 if (values.strict && (report.schemaStatus.startsWith('failed') || report.officeStatus.startsWith('failed') ||
-    report.cases.some(item => item.results.some(result => result.engine === 'lightoffice' && signals(result).length)))) {
+    report.cases.some(item => item.results.some(result => signals(result).length)))) {
   process.exitCode = 1;
 }

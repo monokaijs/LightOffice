@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 
 const target = process.env.LIGHTOFFICE_URL || 'http://127.0.0.1:4173/';
 const browser = await chromium.launch({ channel: process.env.LIGHTOFFICE_BROWSER || 'chrome' });
-const upstream = resolve('vendor/vibeoffice/public');
+const editorSource = resolve('vendor/office-editors/public');
 const workloads = [
   {
     name: 'Document relayout near the start of 200 pages',
@@ -99,7 +99,7 @@ try {
       const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
       try {
         if (original) await page.route(`**/${workload.route}`, route => route.fulfill({
-          path: resolve(upstream, workload.route),
+          path: resolve(editorSource, workload.route),
           contentType: 'text/javascript',
         }));
         await page.goto(new URL(workload.route.split('/')[0] + '/?new', target).href);

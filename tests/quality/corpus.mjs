@@ -19,6 +19,5 @@ export const corpus = [
   return { id, ext, features, url: `https://raw.githubusercontent.com/dotnet/Open-XML-SDK/${revision}/${path}` };
 });
 
-export const upstreamRevision = '6657e9b79c3befb830607f000f2793a589d56572';
 export const editMarker = 'LightOffice quality check 247';
 export const scratchCell = 'ZZ900';

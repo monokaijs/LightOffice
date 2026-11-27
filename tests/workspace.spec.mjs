@@ -48,7 +48,6 @@ for (const scenario of cases) {
     const assistantRequests = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('request', request => { if (request.url().includes('/common/scout/')) assistantRequests.push(request.url()); });
-    await page.addInitScript(() => localStorage.setItem('vibeoffice.assistant', '{"on":true}'));
     await page.goto(scenario.workspace);
     await page.getByRole('link', { name: scenario.label, exact: false }).click();
     await expect(page.getByRole('tab', { name: 'Home', exact: true })).toBeVisible();

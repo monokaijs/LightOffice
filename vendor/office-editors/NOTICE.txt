@@ -1,0 +1,11 @@
+LightOffice editor attribution
+
+LightOffice includes modified code, artwork, and sample documents from the
+VibeOffice project, licensed under the Apache License, Version 2.0.
+Original revision: 6657e9b79c3befb830607f000f2793a589d56572
+Source: https://github.com/tcchen2026/VibeOffice/tree/6657e9b79c3befb830607f000f2793a589d56572
+
+LightOffice adapted the editors for its workspace, file handling, WorkOS
+integration, offline support, and performance.
+See EDITOR-LICENSE.txt (LICENSE in the source tree) for the Apache license.
+Additional notices accompany the individual third-party components.

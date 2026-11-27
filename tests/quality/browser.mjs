@@ -5,10 +5,7 @@ import { basename, extname, resolve, sep } from 'node:path';
 import { PNG } from 'pngjs';
 import { editMarker, scratchCell } from './corpus.mjs';
 
-const editors = {
-  lightoffice: { docx: 'docs', xlsx: 'sheets', pptx: 'slides' },
-  vibeoffice: { docx: 'quire', xlsx: 'ledger', pptx: 'lectern' },
-};
+const editors = { docx: 'docs', xlsx: 'sheets', pptx: 'slides' };
 const surfaces = { docx: '.pg', xlsx: '#gridwrap', pptx: '#editorwrap .sl' };
 const mime = {
   '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
@@ -43,10 +40,9 @@ export async function serve(directory) {
   };
 }
 
-async function openFile(page, url, file, ext, engine) {
-  const editor = editors[engine][ext];
-  const workspace = engine === 'lightoffice' ? new URL(editor + '/files.html', url).href : url;
-  await page.goto(workspace, { waitUntil: 'load' });
+async function openFile(page, url, file, ext) {
+  const editor = editors[ext];
+  await page.goto(new URL(editor + '/files.html', url).href, { waitUntil: 'load' });
   const start = performance.now();
   await page.locator('input[type=file]').first().setInputFiles(file);
   await page.waitForURL(candidate => candidate.pathname === '/' + editor + '/');
@@ -126,7 +122,8 @@ function compareImages(beforeBytes, afterBytes) {
   return { pixelChangePercent: 100 * changed / (before.width * before.height) };
 }
 
-export async function runCase(browser, url, fixture, input, directory, engine, mode) {
+export async function runCase(browser, url, fixture, input, directory, mode) {
+  const engine = 'lightoffice';
   const output = resolve(directory, `${engine}-${mode}.${fixture.ext}`);
   const result = { key: `${fixture.id}/${engine}/${mode}`, engine, mode, input, output, errors: [] };
   const context = await browser.newContext({ viewport: { width: 1440, height: 1050 }, serviceWorkers: 'block' });
@@ -134,16 +131,12 @@ export async function runCase(browser, url, fixture, input, directory, engine, m
     const requested = route.request().url();
     return requested.startsWith(url) || !/^https?:/.test(requested) ? route.continue() : route.abort();
   });
-  await context.addInitScript(() => {
-    localStorage.setItem('vibeoffice.look', 'paper2016');
-    localStorage.setItem('lightoffice.look', 'paper2016');
-  });
   const page = await context.newPage();
   page.setDefaultTimeout(12_000);
   page.on('pageerror', error => result.errors.push(error.message));
   try {
     await mkdir(directory, { recursive: true });
-    result.openMs = await openFile(page, url, input, fixture.ext, engine);
+    result.openMs = await openFile(page, url, input, fixture.ext);
     let image;
     if (mode === 'unedited') {
       try { image = await capture(page, fixture.ext, resolve(directory, `${engine}-before.png`)); }
@@ -152,7 +145,7 @@ export async function runCase(browser, url, fixture, input, directory, engine, m
     result.warnings = await save(page, output);
     result.saved = true;
     try {
-      await openFile(page, url, output, fixture.ext, engine);
+      await openFile(page, url, output, fixture.ext);
       result.reopened = true;
       if (image) {
         const after = await capture(page, fixture.ext, resolve(directory, `${engine}-after.png`));

@@ -2,9 +2,9 @@ import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { stagePreview } from './stage-preview.mjs';
 
-export async function stageApps(output, upstream, names) {
+export async function stageApps(output, editors, names) {
   const workspace = await readFile(join(output, 'index.html'), 'utf8');
-  const sourceManifest = JSON.parse(await readFile(join(upstream, 'manifest.webmanifest'), 'utf8'));
+  const fileHandlers = JSON.parse(await readFile(join(editors, 'file-handlers.json'), 'utf8'));
   await cp('integration/icons', join(output, 'icons'), { recursive: true });
   await cp('integration/workos.js', join(output, 'workos.js'));
   for (const file of ['preview.js', 'preview.css']) await cp(join('integration', file), join(output, file));
@@ -16,12 +16,11 @@ export async function stageApps(output, upstream, names) {
     const slug = name.toLowerCase();
     const dir = join(output, slug);
     const ext = { quire: '.docx', ledger: '.xlsx', lectern: '.pptx' }[engine];
-    const handler = sourceManifest.file_handlers.find(({ accept }) => Object.values(accept).flat().includes(ext));
     // The default install identity is the start URL, including the deployment prefix.
     const manifest = {
       name, short_name: name, scope: './', start_url: './', display: 'standalone',
       theme_color: '#182235', background_color: '#ffffff', categories: ['productivity'],
-      file_handlers: [{ ...handler, action: './files.html' }],
+      file_handlers: [{ accept: fileHandlers[engine], action: './files.html' }],
       launch_handler: { client_mode: 'navigate-new' },
       icons: [192, 512].map(size => ({ src: `../icons/${slug}-${size}.png`, sizes: `${size}x${size}`, type: 'image/png' })),
     };
