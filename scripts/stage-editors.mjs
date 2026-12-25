@@ -214,10 +214,6 @@ await edit('ledger/js/calc.js', source => {
 });
 
 await edit('quire/js/layout.js', source => {
-  source = replaceOnce(source, 'LY.paginate = function (fromPage, fieldPass = 0) {', 'LY.paginate = function (fromPage, fieldPass = 0, labels) {');
-  source = replaceOnce(source, '    LY.labels = D.computeLists(d);\n    LY.computeNotes();\n    LY.openMap = computeOpenComments(d.main);\n    const ctx = LY.ctx({ story: d.main });',
-    '    LY.labels = labels ?? D.computeLists(d);\n    LY.computeNotes();\n    LY.openMap = computeOpenComments(d.main);\n    const ctx = LY.ctx({ story: d.main });');
-  source = replaceOnce(source, '    LY.paginate(fromPage);\n    LY.resyncOK = null;', '    LY.paginate(fromPage, 0, newLabels);\n    LY.resyncOK = null;');
   return replaceOnce(source, `    const target = blocks[startBi];
     let fromPage = 0;
     for (let k = LY.pages.length - 1; k >= 0; k--) {

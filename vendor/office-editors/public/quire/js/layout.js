@@ -1280,12 +1280,12 @@
   /**
    * Lay out the main story into pages. fromPage: index of the first page to rebuild (incremental).
    */
-  LY.paginate = function (fromPage, fieldPass = 0) {
+  LY.paginate = function (fromPage, fieldPass = 0, labels, reuseFirst = false) {
     const d = doc();
     if (fieldDoc !== d) { fieldDoc = d; fieldCounts = null; }
     const t0 = performance.now();
     D.reindex(d);
-    LY.labels = D.computeLists(d);
+    LY.labels = labels ?? D.computeLists(d);
     LY.computeNotes();
     LY.openMap = computeOpenComments(d.main);
     const ctx = LY.ctx({ story: d.main });
@@ -1304,7 +1304,11 @@
        whether the layout re-joins them, so an edit early in a long document doesn't detach every later page */
     const keep = oldPages.slice(0, fromPage);
     const resyncCandidates = oldPages.slice(fromPage);
-    if (!fromPage) { LY.root.textContent = ''; LY.insertAnchor = null; LY.tbChains = new Map(); }
+    // WorkOS: a paragraph edit on page zero can rejoin unchanged pages too.
+    // Keep full rebuilds for changed structure, notes, and linked text boxes.
+    const reuse = LY.resyncOK && (fromPage || (reuseFirst && !LY.tbChains?.size &&
+      !Object.keys(d.fn || {}).length && !Object.keys(d.en || {}).length));
+    if (!fromPage && !reuse) { LY.root.textContent = ''; LY.insertAnchor = null; LY.tbChains = new Map(); }
     else LY.insertAnchor = resyncCandidates.length ? resyncCandidates[0].el : null;
     LY.pages = keep;
     let page = null, region = null;
@@ -1394,7 +1398,7 @@
       if (res.stop === 'full' && region.ci + 1 < region.frames.length) { region.ci++; continue; }
       /* new page; try to resync with the previous layout */
       const nextStart = { block: blocks[st.bi], sub: st.sub };
-      if (fromPage && LY.resyncOK) {
+      if (reuse) {
         const old = resyncCandidates.find((op) => op.idx === pageIdx && op.start && op.start.block === nextStart.block && JSON.stringify(op.start.sub) === JSON.stringify(nextStart.sub) && op.start.si === si && op.start.numVal === numVal && JSON.stringify(op.start.noteCarry || null) === JSON.stringify(carried()));
         if (old && LY.resyncOK(old, blocks.indexOf(old.start.block))) {
           for (const op of resyncCandidates) { if (op.idx >= old.idx) LY.pages.push(op); else op.el.remove(); }
@@ -1466,9 +1470,10 @@
   function clipColumnPictures() {
     const scale = LY.scale(), updates = [];
     for (const page of LY.pages) {
-      const pr = page.el.getBoundingClientRect();
+      let pr;
       for (const { frames } of page.regions) {
         if (frames.length < 2) continue;
+        pr ??= page.el.getBoundingClientRect();
         const matrices = new Map();
         const matrixFor = (e, col) => {
           if (e === col) return new DOMMatrix();
@@ -1656,8 +1661,8 @@
     const ld = lastDirty;
     LY.resyncOK = (oldPage, bi) => bi > ld;
     R.clearCaches();
-    LY.paginate(fromPage);
-    LY.resyncOK = null;
+    try { LY.paginate(fromPage, 0, newLabels, !info.struct && !info.history); }
+    finally { LY.resyncOK = null; }
     LY.lastBlocks = blocks.slice();
     LY.lastLabels = LY.labels;
     LY.lastNotes = LY.noteNums;

@@ -60,17 +60,25 @@
     const ci = D.cellOf(doc(), p);
     return { z, x0, w, pgEl, pg, pr, sect, frag, colEl, ci, p };
   }
+  // WorkOS: scrolling moves the page, but rarely changes the ruler backing store.
+  function rulerContext(cv, rect, dpr) {
+    const width = Math.max(1, Math.floor(rect.width * dpr));
+    const height = Math.max(1, Math.floor(rect.height * dpr));
+    if (cv.width !== width) cv.width = width;
+    if (cv.height !== height) cv.height = height;
+    cv.style.width = rect.width + 'px'; cv.style.height = rect.height + 'px';
+    const c = cv.getContext('2d');
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, rect.width, rect.height);
+    return c;
+  }
   RU.draw = function () {
     if (!H || H.hidden) return;
     const g = geometry();
     const hr = H.getBoundingClientRect();
     const cv = H.querySelector('canvas');
     const dpr = window.devicePixelRatio || 1;
-    cv.width = Math.max(1, hr.width * dpr); cv.height = Math.max(1, hr.height * dpr);
-    cv.style.width = hr.width + 'px'; cv.style.height = hr.height + 'px';
-    const c = cv.getContext('2d');
-    c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    c.clearRect(0, 0, hr.width, hr.height);
+    const c = rulerContext(cv, hr, dpr);
     for (const m of H.querySelectorAll('.rmark')) m.remove();
     state = null;
     if (!g) return;
@@ -164,11 +172,7 @@
     const vr = V.getBoundingClientRect();
     const cv = V.querySelector('canvas');
     const dpr = window.devicePixelRatio || 1;
-    cv.width = Math.max(1, vr.width * dpr); cv.height = Math.max(1, vr.height * dpr);
-    cv.style.width = vr.width + 'px'; cv.style.height = vr.height + 'px';
-    const c = cv.getContext('2d');
-    c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    c.clearRect(0, 0, vr.width, vr.height);
+    const c = rulerContext(cv, vr, dpr);
     const z = g.z, pxPt = D.PX * z;
     const top = g.pr.top - vr.top, bottom = g.pr.bottom - vr.top;
     const pg = g.pg;
