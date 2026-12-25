@@ -239,31 +239,59 @@ await edit('lectern/js/editor.js', source => replaceOnce(source,
   };`));
 
 await edit('lectern/js/panes.js', source => {
-  source = replaceOnce(source, '  function renderThumbs() {', `  let thumbObserver;
+  source = replaceOnce(source, '  function renderThumbs() {', `  let thumbObserver, sorterObserver;
   const thumbPaint = new WeakMap();
-  function watchThumbnails(box) {
-    thumbObserver?.disconnect();
-    if (!window.IntersectionObserver) {
-      box.querySelectorAll('.th-frame').forEach(frame => thumbPaint.get(frame)?.());
-      return;
-    }
-    thumbObserver = new IntersectionObserver(entries => {
-      for (const { target, isIntersecting } of entries) {
-        if (isIntersecting) thumbPaint.get(target)?.();
-        else if (!target.closest('.cur')) target.replaceChildren();
-      }
-    }, { root: LP.body, rootMargin: '180px 0px' });
-    box.querySelectorAll('.th-frame').forEach(frame => thumbObserver.observe(frame));
-  }
-  function renderThumbs() {`);
-  source = replaceOnce(source, '    LP.list = box;\n    scrollCur();', '    LP.list = box;\n    watchThumbnails(box);\n    scrollCur();');
-  source = replaceOnce(source, '    if (!LP.body) return;\n    if (E().view', '    if (!LP.body) return;\n    thumbObserver?.disconnect();\n    if (E().view');
-  source = replaceOnce(source, '    frame.appendChild(L.render.thumb(L.pres, s, w, { index: i }));', `    frame.style.width = (Math.round(w) + 2) + 'px';
+  function prepareFrame(frame, s, i, w) {
+    frame.style.width = (Math.round(w) + 2) + 'px';
     frame.style.height = (Math.round(w * L.pres.H / L.pres.W) + 2) + 'px';
     thumbPaint.set(frame, (target = frame) => {
       if (!target.firstChild) target.appendChild(L.render.thumb(L.pres, s, w, { index: i }));
     });
-    if (i === E().idx) thumbPaint.get(frame)();`);
+    if (i === E().idx) thumbPaint.get(frame)();
+  }
+  function watchThumbnails(box, root) {
+    const frames = box.querySelectorAll('.th-frame, .so-frame');
+    if (!window.IntersectionObserver) {
+      frames.forEach(frame => thumbPaint.get(frame)?.());
+      return;
+    }
+    const pending = new Set();
+    let frameId;
+    function paint() {
+      frameId = null;
+      const deadline = performance.now() + 5;
+      for (const target of pending) {
+        pending.delete(target);
+        if (target.isConnected) thumbPaint.get(target)?.();
+        if (performance.now() >= deadline) break;
+      }
+      if (pending.size) frameId = requestAnimationFrame(paint);
+    }
+    const observer = new IntersectionObserver(entries => {
+      for (const { target, isIntersecting } of entries) {
+        if (isIntersecting) pending.add(target);
+        else {
+          pending.delete(target);
+          if (!target.closest('.cur')) target.replaceChildren();
+        }
+      }
+      if (pending.size && frameId == null) frameId = requestAnimationFrame(paint);
+    }, { root, rootMargin: '180px 0px' });
+    frames.forEach(frame => observer.observe(frame));
+    return { disconnect() {
+      observer.disconnect();
+      pending.clear();
+      if (frameId != null) cancelAnimationFrame(frameId);
+    } };
+  }
+  function renderThumbs() {`);
+  source = replaceOnce(source, '    LP.list = box;\n    scrollCur();', '    LP.list = box;\n    thumbObserver = watchThumbnails(box, LP.body);\n    scrollCur();');
+  source = replaceOnce(source, '    if (!LP.body) return;\n    if (E().view', '    if (!LP.body) return;\n    thumbObserver?.disconnect();\n    if (E().view');
+  source = replaceOnce(source, '    frame.appendChild(L.render.thumb(L.pres, s, w, { index: i }));', '    prepareFrame(frame, s, i, w);');
+  source = replaceOnce(source, '      fr.appendChild(L.render.thumb(L.pres, s, w, { index: i }));', '      prepareFrame(fr, s, i, w);');
+  source = replaceOnce(source, '    L.clear(SO.el).appendChild(grid);', `    sorterObserver?.disconnect();
+    L.clear(SO.el).appendChild(grid);
+    sorterObserver = watchThumbnails(grid, SO.el);`);
   source = replaceOnce(source, "    old.querySelector('.th-frame').replaceChildren(...fresh.querySelector('.th-frame').childNodes);", `    const frame = old.querySelector('.th-frame');
     const replacement = fresh.querySelector('.th-frame');
     const painted = !!frame.firstChild;
