@@ -5,7 +5,7 @@ import { join } from 'node:path';
 const shared = new Set('lang core i18n locales xml opc opc-order zip sha crypto presets geometry metafile numfmt charts chart-read chart-draw dml smartart'.split(' '));
 const modules = {
   quire: 'dmodel omml render portions layout preserve preserve-drawing docx-read htmlio',
-  ledger: 'xml formula model calc fn-core fn-lookup fn-stat fn-fin fn-eng xchart pivots threads objects slicers extensions tables preserve xlsx-read csv',
+  ledger: 'xml formula model calc fn-core fn-lookup fn-stat fn-fin fn-eng xchart pivots threads objects slicers extensions tables styles cf preserve xlsx-read csv',
   lectern: 'model render diagram smartart-io preserve comments frames designs properties pptx-read',
 };
 

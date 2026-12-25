@@ -69,6 +69,17 @@
     G.wb = wb;
     G.state.marquee = null;
     if (!wb.graph) C.rebuild(wb);
+    // Canvas keeps the fallback glyphs drawn before the workbook font arrives.
+    // Load its default face explicitly, since measuring offscreen may not
+    // trigger a document font event in WebKit. Never block the initial paint.
+    if (document.fonts && wb.defaultFont) {
+      const font = LY.cssFont(wb.defaultFont, 1);
+      document.fonts.load(font, '0123456789').then(faces => {
+        if (G.wb !== wb || !faces.length) return;
+        LY.clearMeasure();
+        G.paint();
+      }, () => { /* Keep using the fallback when offline fonts are unavailable. */ });
+    }
     G.paint(true);
     G.syncObjects(true);
   };
@@ -132,8 +143,11 @@
   G.scrollBy = function (dr, dc) {
     const vs = G.vs(), fr = G.frame();
     const g = LY.geo(G.sheet());
+    const { scrollR, scrollC } = vs;
     if (dr) { let r = vs.scrollR, k = Math.abs(dr); const d = dr > 0 ? 1 : -1; while (k > 0) { r += d; if (r < firstR(fr)) { r = firstR(fr); break; } if (r >= MAXR) { r = MAXR - 1; break; } if (g.rows.size(r) > 0) k--; } vs.scrollR = Math.max(firstR(fr), r); }
     if (dc) { let c = vs.scrollC, k = Math.abs(dc); const d = dc > 0 ? 1 : -1; while (k > 0) { c += d; if (c < firstC(fr)) { c = firstC(fr); break; } if (c >= MAXC) { c = MAXC - 1; break; } if (g.cols.size(c) > 0) k--; } vs.scrollC = Math.max(firstC(fr), c); }
+    // WorkOS: ignore momentum at a clamped edge, and paint both axes together.
+    if (vs.scrollR === scrollR && vs.scrollC === scrollC) return;
     G.paint();
     L.bus.emit('scrolled');
   };
@@ -196,11 +210,15 @@
     set(pos, page, total, min) {
       this.pos = pos; this.page = page; this.total = Math.max(total, pos + page); this.min = min || 0;
       const span = Math.max(1, this.total - this.min);
-      const size = Math.min(1e7, Math.max(this.len() + 1, Math.round(this.len() * span / Math.max(1, page))));
-      this.spacer.style.cssText = this.v ? `display:block;width:1px;height:${size}px` : `display:block;height:1px;width:${size}px`;
+      const length = this.len();
+      const size = Math.min(1e7, Math.max(length + 1, Math.round(length * span / Math.max(1, page))));
+      if (this.size !== size) {
+        this.size = size;
+        this.spacer.style.cssText = this.v ? `display:block;width:1px;height:${size}px` : `display:block;height:1px;width:${size}px`;
+      }
       /* leave the offset alone while it already shows this row, so dragging the thumb stays smooth */
       if (Math.round(this.fromScroll()) === Math.round(pos)) return;
-      const room = size - this.len();
+      const room = size - length;
       const off = Math.round(room * Math.min(1, Math.max(0, (pos - this.min) / Math.max(1, this.total - this.min - this.page))));
       if (off === (this.v ? this.el.scrollTop : this.el.scrollLeft)) return;
       this.quiet = true;
@@ -811,8 +829,8 @@
     const unit = e.deltaMode === 1 ? 1 : e.deltaMode === 2 ? 20 : 1 / 33;
     G._wy = (G._wy || 0) + dy * unit; G._wx = (G._wx || 0) + dx * unit;
     const rows = Math.trunc(G._wy), cols = Math.trunc(G._wx);
-    if (rows) { G._wy -= rows; G.scrollBy(rows * (e.deltaMode === 1 ? 1 : 1), 0); }
-    if (cols) { G._wx -= cols; G.scrollBy(0, cols); }
+    G._wy -= rows; G._wx -= cols;
+    if (rows || cols) G.scrollBy(rows, cols);
   }
   G.setZoom = function (z) {
     L.ui.dragCancel();   /* what a drag measured is at the old zoom */
@@ -837,8 +855,8 @@
       last = q;
       const rh = g.rows.size(G.vs().scrollR) * fr.z || 20, cw = g.cols.size(G.vs().scrollC) * fr.z || 64;
       const dr = Math.trunc(acc.y / rh), dc = Math.trunc(acc.x / cw);
-      if (dr) { acc.y -= dr * rh; G.scrollBy(dr, 0); }
-      if (dc) { acc.x -= dc * cw; G.scrollBy(0, dc); }
+      acc.y -= dr * rh; acc.x -= dc * cw;
+      if (dr || dc) G.scrollBy(dr, dc);
     };
     const up = () => {
       clearTimeout(lp);

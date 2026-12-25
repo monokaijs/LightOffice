@@ -274,7 +274,10 @@
     let w = 7;
     const name = L.fontKey ? L.fontKey(f.name) : String(f.name || '').toLowerCase();
     const sz = f.sz || 11;
-    if (L.measureDigit) w = L.measureDigit(f);
+    // Calibri 11 uses a 7 px digit at 96 dpi. A fallback font can measure
+    // 8 px in WebKit, shifting every subsequent column, even after fonts load.
+    if (name === 'calibri' && sz === 11 && !f.b && !f.i) w = 7;
+    else if (L.measureDigit) w = L.measureDigit(f);
     else {
       const k = { calibri: 7 / 11, arial: 7 / 10, 'aptos narrow': 7 / 11, aptos: 7.5 / 11, cambria: 7 / 11, 'times new roman': 7 / 12, verdana: 8 / 10, tahoma: 7 / 10, 'courier new': 8 / 10, 'segoe ui': 7 / 10, 'ms pgothic': 8 / 11 }[name] || 7 / 11;
       w = Math.max(5, Math.round(k * sz));
