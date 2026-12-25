@@ -74,16 +74,28 @@
       write: percent => L.ed.setZoom(Math.min(4, Math.max(.1, percent / 100))),
     },
   }[kind];
-  const surface = app.querySelector(zoom.surface);
-  if (!surface) return;
   if (window.WorkOSOffice) {
+    // Pinch deltas can arrive faster than a paint, and smaller than one percent.
+    // Keep the fractional target and make the first response immediate.
+    let target, frame;
+    function applyZoom() {
+      const percent = Math.round(target);
+      if (percent !== Math.round(zoom.read())) zoom.write(percent);
+      frame = null;
+    }
     window.workosZoomOfficeContent = (x, y, factor, begin, smart) => {
-      if (!surface.contains(document.elementFromPoint(x, y)) || !Number.isFinite(factor) || factor <= 0) return;
-      const current = zoom.read();
-      const next = smart ? (current > 100 ? 100 : 150) : current * factor;
-      zoom.write(Math.max(10, Math.min(400, Math.round(next))));
+      // Slides mounts its editing surface after this script runs.
+      if (!document.elementFromPoint(x, y)?.closest(zoom.surface) || !Number.isFinite(factor) || factor <= 0) return;
+      if (begin || target == null || smart) target = zoom.read();
+      target = smart ? (target > 100 ? 100 : 150) : Math.max(10, Math.min(400, target * factor));
+      if (begin || smart) {
+        if (frame != null) cancelAnimationFrame(frame);
+        applyZoom();
+      } else if (frame == null) frame = requestAnimationFrame(applyZoom);
     };
   }
+  const surface = app.querySelector(zoom.surface);
+  if (!surface) return;
   surface.classList.add('lo-pinch');
   let pinch = null;
   const distance = touches => Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
