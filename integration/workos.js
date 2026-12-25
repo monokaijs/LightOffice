@@ -46,7 +46,7 @@
     const hooks = await ready;
     if (bytes !== null) {
       const before = hooks.current();
-      const file = new File([Uint8Array.from(atob(bytes), c => c.charCodeAt(0))], 'Document.' + ext);
+      const file = new File([L.decodeSnapshot(bytes)], 'Document.' + ext);
       await hooks.open(file, {});
       if (hooks.current() === before) throw new Error('The editor could not read this file.');
     }
@@ -79,6 +79,11 @@
       throw new Error('This file has features that cannot be preserved. Use Save a Copy.');
     }
     const bytes = new Uint8Array(await blob.arrayBuffer());
+    if (bytes.toBase64) {
+      const encoded = bytes.toBase64();
+      exportedRevision = revision;
+      return encoded;
+    }
     const chunks = [];
     for (let i = 0; i < bytes.length; i += 24576) chunks.push(btoa(String.fromCharCode(...bytes.subarray(i, i + 24576))));
     exportedRevision = revision;

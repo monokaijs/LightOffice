@@ -104,7 +104,7 @@
       picker.disabled = false;
     }
   }
-  window.openOfficePreview = (name, encoded) => open(Uint8Array.from(atob(encoded), c => c.charCodeAt(0)).buffer, name);
+  window.openOfficePreview = (name, encoded) => open(L.decodeSnapshot(encoded).buffer, name);
   picker.addEventListener('change', async () => {
     const file = picker.files[0];
     picker.value = '';

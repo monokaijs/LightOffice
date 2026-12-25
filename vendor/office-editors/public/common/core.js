@@ -14,6 +14,15 @@
   L.APP_NAME = L.APP_NAME || named.appName || 'LightOffice';
   L.APP = L.APP || L.APP_NAME;
 
+  // WorkOS file snapshots. Avoid an intermediate array of one-character strings.
+  L.decodeSnapshot = encoded => {
+    if (Uint8Array.fromBase64) return Uint8Array.fromBase64(encoded);
+    const binary = atob(encoded);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+  };
+
   /* ---------- DOM ---------- */
   /* the text h() puts in the UI is shown in the UI's language (common/i18n.js): text, these attributes and string
      children whose whole text has a translation */
