@@ -138,6 +138,40 @@
     });
     if (writer.doc.repaired?.parts?.length) writer.loss({ id: 'read:damaged', what: L.N('Part of this file is damaged. Whatever couldn\'t be read from it won\'t be saved.'), notify: true, where: writer.doc.repaired.parts.join(', '), action: 'conversion' });
   };
+  // A notes page also owns the slide number, header, footer and custom shapes.
+  // Match the placeholder accepted by the reader and keep unedited rich paragraphs.
+  function notesBody(root) {
+    const shape = kids(find(root, 'spTree')).find(el => {
+      const ph = kid(kid(kid(el, 'nvSpPr'), 'nvPr'), 'ph');
+      const type = ph?.getAttribute('type') || 'obj';
+      return type === 'body' || (type === 'obj' && ph?.getAttribute('idx') === '1');
+    });
+    return kid(shape, 'txBody');
+  }
+  function mergeNotes(xml, fresh, source, writer) {
+    const body = notesBody(K.parse(xml)), replacement = notesBody(fresh);
+    if (!body || !replacement) {
+      writer.loss({ id: 'notes-edit:' + source, what: 'Editing these notes replaces their original notes-page formatting.', where: source, action: 'conversion' });
+      return K.raw(fresh);
+    }
+    const paragraphs = el => kids(el).filter(p => p.localName === 'p');
+    const text = p => all(p).filter(e => e.localName === 't').map(e => e.textContent).join('');
+    const old = paragraphs(body), next = paragraphs(replacement);
+    // The reader trims the end of the entire story. Keep that hidden whitespace
+    // when the user appends a paragraph after the existing notes.
+    const lastText = old.findLastIndex(p => text(p).trimEnd());
+    const unchanged = (p, i) => text(old[i]) === text(p) || (i === lastText && text(old[i]).trimEnd() === text(p));
+    let first = 0, last = 0;
+    while (first < Math.min(old.length, next.length) && unchanged(next[first], first)) first++;
+    while (last < Math.min(old.length, next.length) - first && text(old.at(-1 - last)) === text(next.at(-1 - last))) last++;
+    const edited = [...old.slice(0, first), ...next.slice(first, next.length - last), ...old.slice(old.length - last)];
+    if (old.slice(first, old.length - last).some(p => text(p))) {
+      writer.loss({ id: 'notes-edit:' + source, what: 'Edited notes paragraphs may lose their original text formatting.', where: source, action: 'conversion' });
+    }
+    const { start, end } = XML.source.get(body);
+    const value = replaceChildren(K.raw(body), { p: edited.map(K.raw) }, 'a:CT_TextBody');
+    return K.patch(xml, [{ start, end, value }]);
+  }
   P.mergePackage = function (pres, base, source, generated, writer) {
     const fragment = K.fragment(writer.pkg.xml(source), { pkg: writer.pkg, part: source });
     const before = pres.keep?.values || {}, fresh = K.parse(generated);
@@ -150,6 +184,8 @@
       xml = K.merge(xml, replacements, 'p:CT_Presentation');
       xml = P.mergeSlideLists(pres, xml, writer);
       if (pres.firstNum !== before.firstNum) xml = K.attributes(xml, { firstSlideNum: pres.firstNum || 1 });
+    } else if (base.startsWith('ppt/notesSlides/')) {
+      xml = mergeNotes(xml, fresh, source, writer);
     } else if (base === 'ppt/presProps.xml') {
       if (!same(pres.show, before.show)) xml = K.merge(xml, { ['{' + N.p + '}showPr']: kids(fresh).filter(e => e.localName === 'showPr').map(K.raw) }, 'p:CT_PresentationProperties');
       const show = kid(K.parse(xml), 'showPr'), custom = kid(show, 'custShow');

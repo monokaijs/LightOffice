@@ -1058,8 +1058,10 @@
           writer.copyPart(pres.pkg, s.keep.notes.part, target, { [s.keep.part]: part });
           sRels.add(RT('notesSlide'), K.relative(part, `ppt/notesSlides/notesSlide${n}.xml`));
         } else {
-        if (s.keep?.notes && s.keep.notes.text !== s.notes) writer.loss({ id: 'notes-edit:' + s.id, what: 'Editing these notes replaces their original notes-page formatting.', where: s.keep.notes.part, action: 'conversion' });
-        pack.bind(`ppt/notesSlides/notesSlide${n}.xml`, s.keep?.notes?.part, s.keep?.notes?.text === s.notes ? 'opaque' : 'regenerated');
+        const notes = s.keep?.notes;
+        const merge = notes && !s.keep.copy && s.keep.source === pres.pkg?.id;
+        if (notes && notes.text !== s.notes && !merge) writer.loss({ id: 'notes-edit:' + s.id, what: 'Editing these notes replaces their original notes-page formatting.', where: notes.part, action: 'conversion' });
+        pack.bind(`ppt/notesSlides/notesSlide${n}.xml`, notes?.part, notes?.text === s.notes ? 'opaque' : merge ? 'merged' : 'regenerated');
         const nRels = pack.rels(`ppt/notesSlides/notesSlide${n}.xml`);
         nRels.add(RT('notesMaster'), '../notesMasters/notesMaster1.xml');
         nRels.add(RT('slide'), K.relative(`ppt/notesSlides/notesSlide${n}.xml`, part));
